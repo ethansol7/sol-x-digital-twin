@@ -1,4 +1,4 @@
-import type { ModuleKind, SolModule } from '../types/solx'
+import type { ModuleKind, SolColorId, SolModule } from '../types/solx'
 
 const publicBasePath = import.meta.env.BASE_URL.endsWith('/')
   ? import.meta.env.BASE_URL
@@ -15,9 +15,10 @@ export interface ModuleDefinitionBase {
   accentColor: string
   canLight: boolean
   defaultBrightness?: number
-  defaultColor?: string
+  defaultColor?: SolColorId
   modelScale?: [number, number, number]
-  yOffset?: number
+  modelYOffset?: number
+  availableNow?: boolean
 }
 
 export interface ModuleDefinition extends ModuleDefinitionBase {
@@ -34,18 +35,35 @@ export interface StackEntry {
 }
 
 export const coreModuleDefinitions: Record<string, ModuleDefinitionBase> = {
+  BASE: {
+    type: 'BASE',
+    label: 'SOL X Base',
+    kind: 'base',
+    modelFile: 'base.glb',
+    height: 0.027,
+    radiusTop: 0.076,
+    radiusBottom: 0.076,
+    accentColor: '#9dd8ff',
+    canLight: true,
+    defaultBrightness: 80,
+    defaultColor: 'translucent_white',
+    modelYOffset: -0.37346,
+    availableNow: true,
+  },
   SOLX_BASE: {
     type: 'SOLX_BASE',
     label: 'SOL X Base',
     kind: 'base',
     modelFile: 'base.glb',
-    height: 0.42,
-    radiusTop: 0.78,
-    radiusBottom: 0.92,
+    height: 0.027,
+    radiusTop: 0.076,
+    radiusBottom: 0.076,
     accentColor: '#9dd8ff',
     canLight: true,
     defaultBrightness: 80,
-    defaultColor: '#ffe6b8',
+    defaultColor: 'translucent_white',
+    modelYOffset: -0.37346,
+    availableNow: true,
   },
   S01: {
     type: 'S01',
@@ -58,33 +76,38 @@ export const coreModuleDefinitions: Record<string, ModuleDefinitionBase> = {
     accentColor: '#a5edff',
     canLight: true,
     defaultBrightness: 68,
-    defaultColor: '#fff1d1',
+    defaultColor: 'translucent_white',
+    availableNow: false,
   },
   S02: {
     type: 'S02',
     label: 'S02 Shade',
     kind: 'shade',
     modelFile: 'shade_s02.glb',
-    height: 0.88,
-    radiusTop: 0.72,
-    radiusBottom: 0.62,
+    height: 0.251,
+    radiusTop: 0.076,
+    radiusBottom: 0.076,
     accentColor: '#c5b7ff',
     canLight: true,
     defaultBrightness: 72,
-    defaultColor: '#ffe7bc',
+    defaultColor: 'translucent_amber',
+    modelYOffset: -0.08781,
+    availableNow: true,
   },
   S03: {
     type: 'S03',
     label: 'S03 Shade',
     kind: 'shade',
     modelFile: 'shade_s03.glb',
-    height: 0.68,
-    radiusTop: 0.58,
-    radiusBottom: 0.78,
+    height: 0.178,
+    radiusTop: 0.119,
+    radiusBottom: 0.119,
     accentColor: '#92f1d7',
     canLight: true,
     defaultBrightness: 64,
-    defaultColor: '#fff6df',
+    defaultColor: 'translucent_gray',
+    modelYOffset: 0.2006,
+    availableNow: true,
   },
   S04: {
     type: 'S04',
@@ -97,22 +120,45 @@ export const coreModuleDefinitions: Record<string, ModuleDefinitionBase> = {
     accentColor: '#ffd08a',
     canLight: true,
     defaultBrightness: 76,
-    defaultColor: '#ffdca4',
+    defaultColor: 'translucent_white',
+    availableNow: false,
   },
   DIVIDER: {
     type: 'DIVIDER',
     label: 'Divider Connector',
     kind: 'divider',
     modelFile: 'divider.glb',
-    height: 0.18,
-    radiusTop: 0.7,
-    radiusBottom: 0.7,
+    height: 0.012,
+    radiusTop: 0.076,
+    radiusBottom: 0.076,
     accentColor: '#d9e1e7',
     canLight: false,
+    modelYOffset: -0.50113,
+    availableNow: true,
   },
 }
 
-export const requiredModelFiles = Object.values(coreModuleDefinitions).map((definition) => ({
+export const currentModelFiles = Object.values(coreModuleDefinitions)
+  .filter((definition, index, definitions) => definition.availableNow && definitions.findIndex((item) => item.modelFile === definition.modelFile) === index)
+  .map((definition) => ({
+    type: definition.type,
+    label: definition.label,
+    fileName: definition.modelFile,
+    publicPath: `/models/${definition.modelFile}`,
+  }))
+
+export const futureModelFiles = Object.values(coreModuleDefinitions)
+  .filter((definition) => !definition.availableNow)
+  .map((definition) => ({
+    type: definition.type,
+    label: definition.label,
+    fileName: definition.modelFile,
+    publicPath: `/models/${definition.modelFile}`,
+  }))
+
+export const requiredModelFiles = currentModelFiles
+
+export const allModelFiles = Object.values(coreModuleDefinitions).map((definition) => ({
   type: definition.type,
   label: definition.label,
   fileName: definition.modelFile,
@@ -124,12 +170,20 @@ export function resolveModelPath(modelFile: string) {
 }
 
 export function getModuleDefinition(type: string): ModuleDefinition {
-  const definition = coreModuleDefinitions[type] ?? createFutureModuleDefinition(type)
+  const definition = coreModuleDefinitions[canonicalizeModuleType(type)] ?? createFutureModuleDefinition(type)
 
   return {
     ...definition,
     modelPath: resolveModelPath(definition.modelFile),
   }
+}
+
+export function canonicalizeModuleType(type: string) {
+  return type === 'SOLX_BASE' ? 'BASE' : type
+}
+
+export function isBaseModule(module: SolModule) {
+  return getModuleDefinition(module.type).kind === 'base'
 }
 
 export function getStackEntries(modules: SolModule[]) {
@@ -170,6 +224,7 @@ function createFutureModuleDefinition(type: string): ModuleDefinitionBase {
     accentColor: '#b9e8ff',
     canLight: true,
     defaultBrightness: 60,
-    defaultColor: '#fff0cc',
+    defaultColor: 'translucent_white',
+    availableNow: false,
   }
 }

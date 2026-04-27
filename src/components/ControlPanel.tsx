@@ -1,12 +1,13 @@
 import { Lightbulb, Palette, Pencil, Power, SlidersHorizontal } from 'lucide-react'
+import { colorPresetList, colorPresets } from '../config/colorPresets'
 import { getModuleDefinition } from '../config/moduleRegistry'
-import type { SolModule } from '../types/solx'
+import type { SolColorId, SolModule } from '../types/solx'
 
 interface ControlPanelProps {
   module?: SolModule
   onPowerChange: (moduleId: string, isOn: boolean) => void
   onBrightnessChange: (moduleId: string, brightness: number) => void
-  onColorChange: (moduleId: string, color: string) => void
+  onColorChange: (moduleId: string, color: SolColorId) => void
   onRename: (moduleId: string, name: string) => void
 }
 
@@ -28,6 +29,7 @@ export function ControlPanel({
   const definition = getModuleDefinition(module.type)
   const isOn = module.state === 'on'
   const brightness = module.brightness ?? 0
+  const currentColor = module.color ?? definition.defaultColor ?? 'translucent_white'
 
   return (
     <aside className="control-panel" aria-label="Selected module controls">
@@ -86,16 +88,27 @@ export function ControlPanel({
               onInput={(event) => onBrightnessChange(module.id, Number(event.currentTarget.value))}
             />
           </label>
-          <label className="color-field">
+          <label className="select-field">
             <span>
               <Palette size={15} aria-hidden="true" />
-              Color
+              {definition.kind === 'base' ? 'Base color' : 'Module color'}
             </span>
-            <input
-              type="color"
-              value={module.color ?? definition.defaultColor ?? '#ffe6b8'}
-              onChange={(event) => onColorChange(module.id, event.target.value)}
-            />
+            <select value={currentColor} onChange={(event) => onColorChange(module.id, event.target.value as SolColorId)}>
+              {colorPresetList.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.label}
+                </option>
+              ))}
+            </select>
+            <div className="color-preview" aria-hidden="true">
+              {colorPresetList.map((preset) => (
+                <span
+                  key={preset.id}
+                  className={preset.id === currentColor ? 'is-selected' : ''}
+                  style={{ background: colorPresets[preset.id].swatch }}
+                />
+              ))}
+            </div>
           </label>
         </div>
       )}

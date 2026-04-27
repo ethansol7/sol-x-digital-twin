@@ -1,32 +1,53 @@
 import { ChevronDown, ChevronUp, Code2, RotateCcw } from 'lucide-react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { BLE_CONFIG, BLE_NOTES } from '../config/bluetooth'
+import { colorPresetList } from '../config/colorPresets'
+import type { ModuleState, SolColorId } from '../types/solx'
+
+export interface SimulatedModuleRequest {
+  type: string
+  color: SolColorId
+  state: ModuleState
+  brightness: number
+}
 
 interface DeveloperPanelProps {
   isOpen: boolean
   rawJson: string
   logs: string[]
   canSimulate: boolean
+  selectedModuleId?: string
   onToggle: () => void
-  onAddSimulatedModule: (type: string) => void
+  onAddSimulatedModule: (request: SimulatedModuleRequest) => void
   onResetSimulation: () => void
   onRemoveTopModule: () => void
+  onMoveSelectedModule: (direction: 'up' | 'down') => void
+  onResetLocalStorage: () => void
   onApplyRawJson: (rawJson: string) => boolean
 }
 
-const simulatedTypes = ['SOLX_BASE', 'S01', 'S02', 'S03', 'S04', 'DIVIDER']
+const simulatedTypes = ['BASE', 'S02', 'S03', 'DIVIDER']
 
 export function DeveloperPanel({
   isOpen,
   rawJson,
   logs,
   canSimulate,
+  selectedModuleId,
   onToggle,
   onAddSimulatedModule,
   onResetSimulation,
   onRemoveTopModule,
+  onMoveSelectedModule,
+  onResetLocalStorage,
   onApplyRawJson,
 }: DeveloperPanelProps) {
+  const [simType, setSimType] = useState('S02')
+  const [simColor, setSimColor] = useState<SolColorId>('translucent_amber')
+  const [simState, setSimState] = useState<ModuleState>('on')
+  const [simBrightness, setSimBrightness] = useState(70)
+  const isDivider = simType === 'DIVIDER'
+
   return (
     <section className={`developer-panel ${isOpen ? 'is-open' : ''}`}>
       <button type="button" className="developer-toggle" onClick={onToggle} aria-expanded={isOpen}>
@@ -70,14 +91,77 @@ export function DeveloperPanel({
                 Reset
               </button>
             </div>
+            <div className="sim-form">
+              <label>
+                Type
+                <select value={simType} onChange={(event) => setSimType(event.target.value)}>
+                  {simulatedTypes.map((type) => (
+                    <option key={type} value={type}>
+                      {type === 'BASE' ? 'Base' : type}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Color
+                <select value={simColor} onChange={(event) => setSimColor(event.target.value as SolColorId)}>
+                  {colorPresetList.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                State
+                <select
+                  value={isDivider ? 'passive' : simState}
+                  disabled={isDivider}
+                  onChange={(event) => setSimState(event.target.value as ModuleState)}
+                >
+                  <option value="on">on</option>
+                  <option value="off">off</option>
+                  <option value="passive">passive</option>
+                </select>
+              </label>
+              <label>
+                Brightness
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={simBrightness}
+                  disabled={isDivider}
+                  onChange={(event) => setSimBrightness(Number(event.target.value))}
+                />
+              </label>
+            </div>
             <div className="sim-buttons">
-              {simulatedTypes.map((type) => (
-                <button key={type} type="button" onClick={() => onAddSimulatedModule(type)} disabled={!canSimulate}>
-                  {type === 'SOLX_BASE' ? 'base' : type}
-                </button>
-              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  onAddSimulatedModule({
+                    type: simType,
+                    color: simColor,
+                    state: isDivider ? 'passive' : simState,
+                    brightness: simBrightness,
+                  })
+                }
+                disabled={!canSimulate}
+              >
+                add module
+              </button>
               <button type="button" onClick={onRemoveTopModule} disabled={!canSimulate}>
                 remove top
+              </button>
+              <button type="button" onClick={() => onMoveSelectedModule('up')} disabled={!canSimulate || !selectedModuleId}>
+                move up
+              </button>
+              <button type="button" onClick={() => onMoveSelectedModule('down')} disabled={!canSimulate || !selectedModuleId}>
+                move down
+              </button>
+              <button type="button" onClick={onResetLocalStorage}>
+                reset storage
               </button>
             </div>
           </div>

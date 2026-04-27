@@ -1,7 +1,8 @@
 import { Environment, Float, OrbitControls, ContactShadows, useGLTF } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import type { Group } from 'three'
+import { Color, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Group } from 'three'
+import { getColorPreset } from '../config/colorPresets'
 import { getStackEntries, getStackHeight, type ModuleDefinition, type StackEntry } from '../config/moduleRegistry'
 import type { SolModule } from '../types/solx'
 
@@ -13,9 +14,12 @@ interface LampSceneProps {
 }
 
 export function LampScene({ modules, selectedModuleId, idleRotation, onSelectModule }: LampSceneProps) {
+  const stackHeight = getStackHeight(modules)
+  const sceneScale = 2.35
+
   return (
     <section className="scene-shell" aria-label="SOL X digital twin">
-      <Canvas camera={{ position: [3.3, 2.7, 4.4], fov: 36 }} shadows dpr={[1, 2]}>
+      <Canvas camera={{ position: [1.35, 1.05, 2.1], fov: 38 }} shadows dpr={[1, 2]}>
         <color attach="background" args={['#f7fbff']} />
         <fog attach="fog" args={['#f7fbff', 7, 13]} />
         <ambientLight intensity={0.8} />
@@ -29,10 +33,11 @@ export function LampScene({ modules, selectedModuleId, idleRotation, onSelectMod
             selectedModuleId={selectedModuleId}
             idleRotation={idleRotation}
             onSelectModule={onSelectModule}
+            sceneScale={sceneScale}
           />
         </Suspense>
-        <ContactShadows position={[0, -1.45, 0]} opacity={0.24} scale={5.2} blur={2.6} far={3.8} />
-        <OrbitControls enablePan={false} minDistance={2.8} maxDistance={7} minPolarAngle={0.52} maxPolarAngle={1.86} />
+        <ContactShadows position={[0, -(stackHeight * sceneScale) / 2 - 0.015, 0]} opacity={0.24} scale={2.2} blur={2.6} far={2.2} />
+        <OrbitControls enablePan={false} minDistance={0.85} maxDistance={3.4} minPolarAngle={0.52} maxPolarAngle={1.86} />
       </Canvas>
       <div className="scene-caption">
         <span>{modules.length} modules</span>
@@ -47,7 +52,8 @@ function FloatingStack({
   selectedModuleId,
   idleRotation,
   onSelectModule,
-}: LampSceneProps) {
+  sceneScale,
+}: LampSceneProps & { sceneScale: number }) {
   const groupRef = useRef<Group>(null)
   const entries = useMemo(() => getStackEntries(modules), [modules])
   const stackHeight = useMemo(() => getStackHeight(modules), [modules])
@@ -60,7 +66,7 @@ function FloatingStack({
 
   return (
     <Float speed={1.4} floatIntensity={0.28} rotationIntensity={0.08}>
-      <group ref={groupRef} position={[0, -stackHeight / 2, 0]}>
+      <group ref={groupRef} position={[0, -(stackHeight * sceneScale) / 2, 0]} scale={sceneScale}>
         {entries.map((entry) => (
           <ModuleVisual
             key={entry.module.id}
@@ -86,51 +92,82 @@ function ModuleVisual({
   const { module, definition } = entry
   const hasModel = useModelAvailability(definition.modelPath)
   const isActive = definition.canLight && module.state === 'on'
-  const opacity = definition.canLight && module.state === 'off' ? 0.28 : 0.74
+  const opacity = definition.canLight && module.state === 'off' ? 0.28 : getColorPreset(module.color)?.opacity ?? 0.74
 
   return (
     <group
-      position={[0, entry.bottom + (definition.yOffset ?? 0), 0]}
+      position={[0, entry.bottom, 0]}
       onClick={(event) => {
         event.stopPropagation()
         onSelectModule(module.id)
       }}
     >
       {hasModel ? (
-        <Suspense fallback={<FallbackModule definition={definition} isActive={isActive} opacity={opacity} />}>
-          <GLBModule definition={definition} />
+        <Suspense fallback={<FallbackModule module={module} definition={definition} isActive={isActive} opacity={opacity} />}>
+          <GLBModule module={module} definition={definition} />
         </Suspense>
       ) : (
-        <FallbackModule definition={definition} isActive={isActive} opacity={opacity} />
+        <FallbackModule module={module} definition={definition} isActive={isActive} opacity={opacity} />
       )}
-      {isActive && <ActiveGlow definition={definition} brightness={module.brightness ?? definition.defaultBrightness ?? 60} />}
+      {isActive && <ActiveGlow module={module} definition={definition} brightness={module.brightness ?? definition.defaultBrightness ?? 60} />}
       {isSelected && <SelectionHalo definition={definition} />}
     </group>
   )
 }
 
-function GLBModule({ definition }: { definition: ModuleDefinition }) {
+function GLBModule({ module, definition }: { module: SolModule; definition: ModuleDefinition }) {
   const { scene } = useGLTF(definition.modelPath)
-  const model = useMemo(() => scene.clone(true), [scene])
+  const model = useMemo(() => {
+    const clonedScene = scene.clone(true)
+    const preset = getColorPreset(module.color)
 
-  return <primitive object={model} scale={definition.modelScale ?? [1, 1, 1]} />
+    if (preset) {
+      clonedScene.traverse((child) => {
+        if (!(child instanceof Mesh)) {
+          return
+        }
+
+        child.castShadow = true
+        child.receiveShadow = true
+        child.material = Array.isArray(child.material)
+          ? child.material.map((material) => cloneMaterialWithPreset(material, preset, module.state === 'on'))
+          : cloneMaterialWithPreset(child.material, preset, module.state === 'on')
+      })
+    }
+
+    return clonedScene
+  }, [module.color, module.state, scene])
+
+  return (
+    <primitive
+      object={model}
+      position={[0, definition.modelYOffset ?? 0, 0]}
+      scale={definition.modelScale ?? [1, 1, 1]}
+    />
+  )
 }
 
 function FallbackModule({
+  module,
   definition,
   isActive,
   opacity,
 }: {
+  module: SolModule
   definition: ModuleDefinition
   isActive: boolean
   opacity: number
 }) {
+  const preset = getColorPreset(module.color)
+  const materialColor = preset?.tint ?? definition.accentColor
+  const glowColor = preset?.glow ?? '#fff0cc'
+
   if (definition.kind === 'divider') {
     return (
       <group>
         <mesh position={[0, definition.height / 2, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[definition.radiusTop, definition.radiusBottom, definition.height, 96]} />
-          <meshStandardMaterial color="#dfe8ef" metalness={0.36} roughness={0.28} transparent opacity={0.94} />
+          <meshStandardMaterial color={materialColor} metalness={0.18} roughness={0.24} transparent opacity={0.82} />
         </mesh>
         <Ring y={definition.height + 0.006} radius={definition.radiusTop} color="#f8fbff" opacity={0.85} />
       </group>
@@ -142,11 +179,11 @@ function FallbackModule({
       <group>
         <mesh position={[0, definition.height / 2, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[definition.radiusTop, definition.radiusBottom, definition.height, 96]} />
-          <meshStandardMaterial color="#f7f9fb" metalness={0.42} roughness={0.22} />
+          <meshPhysicalMaterial color={materialColor} metalness={0.08} roughness={preset?.roughness ?? 0.18} transparent opacity={preset?.opacity ?? 0.74} transmission={preset?.transmission ?? 0.35} />
         </mesh>
         <mesh position={[0, definition.height + 0.01, 0]} castShadow>
           <cylinderGeometry args={[definition.radiusTop * 0.86, definition.radiusTop * 0.86, 0.035, 96]} />
-          <meshStandardMaterial color="#dff7ff" emissive={isActive ? '#9dd8ff' : '#12202a'} emissiveIntensity={isActive ? 0.28 : 0.02} />
+          <meshStandardMaterial color="#dff7ff" emissive={isActive ? glowColor : '#12202a'} emissiveIntensity={isActive ? 0.28 : 0.02} />
         </mesh>
       </group>
     )
@@ -157,8 +194,8 @@ function FallbackModule({
       <mesh position={[0, definition.height / 2, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[definition.radiusTop, definition.radiusBottom, definition.height, 128, 1, true]} />
         <meshStandardMaterial
-          color={definition.accentColor}
-          emissive={isActive ? definition.defaultColor ?? '#fff0cc' : '#0f1720'}
+          color={materialColor}
+          emissive={isActive ? glowColor : '#0f1720'}
           emissiveIntensity={isActive ? 0.35 : 0.01}
           transparent
           opacity={opacity}
@@ -170,24 +207,48 @@ function FallbackModule({
       <Ring y={definition.height - 0.015} radius={definition.radiusTop} color="#f7fbff" opacity={0.86} />
       <mesh position={[0, definition.height / 2, 0]}>
         <cylinderGeometry args={[definition.radiusTop * 0.72, definition.radiusBottom * 0.72, definition.height * 0.88, 96, 1, true]} />
-        <meshBasicMaterial color={isActive ? definition.defaultColor ?? '#fff0cc' : '#cfd8df'} transparent opacity={isActive ? 0.1 : 0.04} />
+        <meshBasicMaterial color={isActive ? glowColor : '#cfd8df'} transparent opacity={isActive ? 0.1 : 0.04} />
       </mesh>
     </group>
   )
 }
 
-function ActiveGlow({ definition, brightness }: { definition: ModuleDefinition; brightness: number }) {
+function ActiveGlow({ module, definition, brightness }: { module: SolModule; definition: ModuleDefinition; brightness: number }) {
   const intensity = Math.max(0.18, brightness / 100)
+  const glowColor = getColorPreset(module.color)?.glow ?? '#ffe6b8'
 
   return (
     <group position={[0, definition.height / 2, 0]}>
-      <pointLight color={definition.defaultColor ?? '#ffe6b8'} intensity={intensity * 0.9} distance={2.4} />
+      <pointLight color={glowColor} intensity={intensity * 0.9} distance={0.7} />
       <mesh>
         <sphereGeometry args={[definition.radiusTop * 0.82, 48, 24]} />
-        <meshBasicMaterial color={definition.defaultColor ?? '#ffe6b8'} transparent opacity={0.08 + intensity * 0.06} />
+        <meshBasicMaterial color={glowColor} transparent opacity={0.08 + intensity * 0.06} />
       </mesh>
     </group>
   )
+}
+
+function cloneMaterialWithPreset(material: Material, preset: NonNullable<ReturnType<typeof getColorPreset>>, isActive: boolean) {
+  const clonedMaterial = material.clone()
+
+  if (clonedMaterial instanceof MeshPhysicalMaterial || clonedMaterial instanceof MeshStandardMaterial) {
+    clonedMaterial.color = new Color(preset.tint)
+    clonedMaterial.emissive = new Color(isActive ? preset.emissive : '#111820')
+    clonedMaterial.emissiveIntensity = isActive ? 0.18 : 0.01
+    clonedMaterial.transparent = true
+    clonedMaterial.opacity = preset.opacity
+    clonedMaterial.roughness = preset.roughness
+    clonedMaterial.metalness = preset.metalness
+
+    if (clonedMaterial instanceof MeshPhysicalMaterial) {
+      clonedMaterial.transmission = preset.transmission
+      clonedMaterial.thickness = 0.08
+    }
+
+    clonedMaterial.needsUpdate = true
+  }
+
+  return clonedMaterial
 }
 
 function SelectionHalo({ definition }: { definition: ModuleDefinition }) {

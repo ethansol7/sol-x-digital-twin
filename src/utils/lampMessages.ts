@@ -1,4 +1,5 @@
-import { getModuleDefinition } from '../config/moduleRegistry'
+import { normalizeSolColor } from '../config/colorPresets'
+import { canonicalizeModuleType, getModuleDefinition } from '../config/moduleRegistry'
 import type { ModuleState, SolLampPayload, SolModule } from '../types/solx'
 
 export function parseLampMessage(rawMessage: string): SolLampPayload | null {
@@ -19,6 +20,7 @@ export function parseLampMessage(rawMessage: string): SolLampPayload | null {
     }
 
     return {
+      baseId: typeof parsed.baseId === 'string' ? parsed.baseId : modules.find((module) => getModuleDefinition(module.type).kind === 'base')?.id,
       modules,
       power: isRecord(parsed.power) ? normalizePower(parsed.power) : undefined,
       timestamp: typeof parsed.timestamp === 'number' ? parsed.timestamp : Date.now(),
@@ -28,40 +30,47 @@ export function parseLampMessage(rawMessage: string): SolLampPayload | null {
   }
 }
 
-export function createDefaultModules(): SolModule[] {
+export function createDefaultModules(baseId = 'base_001'): SolModule[] {
   return [
     {
-      id: 'base',
-      type: 'SOLX_BASE',
+      id: baseId,
+      type: 'BASE',
       state: 'on',
       brightness: 80,
-      color: '#ffe6b8',
+      color: 'translucent_white',
       name: 'Base',
     },
   ]
 }
 
-export function createSimulatedModule(type: string, index: number): SolModule {
-  const definition = getModuleDefinition(type)
-  const id = type === 'SOLX_BASE' ? 'base' : `module_${index}`
+export function createSimulatedModule(
+  type: string,
+  index: number,
+  options?: Partial<Pick<SolModule, 'color' | 'state' | 'brightness' | 'name'>>,
+): SolModule {
+  const normalizedType = canonicalizeModuleType(type)
+  const definition = getModuleDefinition(normalizedType)
+  const id = normalizedType === 'BASE' ? `base_${String(index).padStart(3, '0')}` : `module_${String(index).padStart(3, '0')}`
+  const state = definition.canLight ? options?.state ?? 'on' : 'passive'
 
   return {
     id,
-    type,
-    state: definition.canLight ? 'on' : 'passive',
-    brightness: definition.canLight ? definition.defaultBrightness : undefined,
-    color: definition.canLight ? definition.defaultColor : undefined,
-    name: type === 'SOLX_BASE' ? 'Base' : undefined,
+    type: normalizedType,
+    state,
+    brightness: definition.canLight ? options?.brightness ?? definition.defaultBrightness : undefined,
+    color: options?.color ?? definition.defaultColor,
+    name: normalizedType === 'BASE' ? options?.name ?? 'Base' : options?.name,
   }
 }
 
 export function createExamplePayload(): SolLampPayload {
   return {
+    baseId: 'base_001',
     modules: [
-      { id: 'base', type: 'SOLX_BASE', state: 'on', brightness: 80, color: '#ffe6b8', name: 'Base' },
-      { id: 'module_1', type: 'S02', state: 'on', brightness: 70, color: '#ffdfaa' },
-      { id: 'module_2', type: 'DIVIDER', state: 'passive' },
-      { id: 'module_3', type: 'S03', state: 'off', brightness: 0, color: '#fff2d6' },
+      { id: 'base_001', type: 'BASE', state: 'on', brightness: 80, color: 'translucent_white', name: 'Prototype Base' },
+      { id: 'module_001', type: 'S02', state: 'on', brightness: 70, color: 'translucent_amber' },
+      { id: 'module_002', type: 'DIVIDER', state: 'passive' },
+      { id: 'module_003', type: 'S03', state: 'off', brightness: 0, color: 'translucent_gray' },
     ],
     power: {
       source: 'battery',
@@ -81,7 +90,7 @@ function normalizeModule(moduleCandidate: unknown, index: number): SolModule | n
     return null
   }
 
-  const type = typeof moduleCandidate.type === 'string' ? moduleCandidate.type : undefined
+  const type = typeof moduleCandidate.type === 'string' ? canonicalizeModuleType(moduleCandidate.type) : undefined
 
   if (!type) {
     return null
@@ -101,7 +110,7 @@ function normalizeModule(moduleCandidate: unknown, index: number): SolModule | n
     type,
     state,
     brightness,
-    color: typeof moduleCandidate.color === 'string' ? moduleCandidate.color : definition.defaultColor,
+    color: normalizeSolColor(moduleCandidate.color) ?? definition.defaultColor,
     name: typeof moduleCandidate.name === 'string' ? moduleCandidate.name : undefined,
   }
 }

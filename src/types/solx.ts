@@ -2,14 +2,16 @@ export type ModuleKind = 'base' | 'shade' | 'divider' | 'future'
 
 export type ModuleState = 'on' | 'off' | 'passive'
 
-export type ModuleType = 'SOLX_BASE' | 'S01' | 'S02' | 'S03' | 'S04' | 'DIVIDER' | string
+export type SolColorId = 'translucent_amber' | 'translucent_gray' | 'translucent_white'
+
+export type ModuleType = 'BASE' | 'SOLX_BASE' | 'S01' | 'S02' | 'S03' | 'S04' | 'DIVIDER' | string
 
 export interface SolModule {
   id: string
   type: ModuleType
   state: ModuleState
   brightness?: number
-  color?: string
+  color?: SolColorId
   name?: string
 }
 
@@ -21,6 +23,7 @@ export interface SolPowerStatus {
 }
 
 export interface SolLampPayload {
+  baseId?: string
   modules: SolModule[]
   power?: SolPowerStatus
   timestamp?: number
@@ -28,6 +31,14 @@ export interface SolLampPayload {
 
 export interface SolCommand {
   target: string
-  command: 'power' | 'setBrightness' | 'setColor' | 'rename' | 'refresh' | string
+  command: 'power' | 'setBrightness' | 'setColor' | 'setBaseColor' | 'rename' | 'refresh' | string
   value?: boolean | number | string | Record<string, unknown>
+}
+
+export interface BaseProfile {
+  id: string
+  name: string
+  color: SolColorId
+  moduleColors: Record<string, SolColorId>
+  updatedAt: number
 }

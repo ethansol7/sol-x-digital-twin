@@ -1,96 +1,134 @@
 # SOL X Digital Twin
 
-A browser-based PWA prototype for the SOL X modular lamp system. It connects to an ESP32-style BLE base, parses live module-stack JSON, renders the matching lamp stack in 3D, and lets you control active light modules individually. Simulation mode works without hardware.
+A premium browser/PWA prototype for the SOL X modular lamp system. The app connects to an ESP32-style BLE base, parses RFID/module-stack JSON, renders the matching lamp in 3D, and controls active lighting modules individually. It also works fully in Simulation Mode with the current prototype model set.
 
-## 3D Format Recommendation
+## Current Model Set
 
-I can work with STL files, but STL is not ideal for this browser app. STL only carries raw geometry, so it loses materials, object hierarchy, scale conventions, UVs, and transparency intent. For SOL X, the best format is `.glb`, the binary form of glTF.
-
-Use `.glb` for the app because it is compact, browser-native in Three.js, keeps materials in one file, supports transparent shade materials, and is easy to cache/deploy on GitHub Pages. `.gltf` also works, but it often requires separate `.bin` and texture files. OBJ is acceptable for fallback geometry exchange, but GLB is the production target.
-
-## Required Model Files
-
-Place these files in `public/models/`:
-
-| Module | File |
-| --- | --- |
-| SOL X base | `base.glb` |
-| S01 shade | `shade_s01.glb` |
-| S02 shade | `shade_s02.glb` |
-| S03 shade | `shade_s03.glb` |
-| S04 shade | `shade_s04.glb` |
-| Divider connector | `divider.glb` |
-
-Model authoring convention:
-
-- Origin at the bottom center of each module, on the physical stacking plane.
-- Positive Y is vertical.
-- Use meters for scale.
-- Export one file per physical module.
-- Include production materials in the GLB where possible.
-
-If a model is missing, the app uses a procedural placeholder so the digital twin still works.
-
-## File Structure
+The app currently requires only these files in `public/models/`:
 
 ```text
-sol-x-digital-twin/
-  public/
-    icons/
-      solx-icon.svg
-      solx-maskable.svg
-    models/
-      README.md
-      base.glb
-      shade_s01.glb
-      shade_s02.glb
-      shade_s03.glb
-      shade_s04.glb
-      divider.glb
-    manifest.webmanifest
-    sw.js
-  src/
-    components/
-      ControlPanel.tsx
-      DeveloperPanel.tsx
-      LampScene.tsx
-      LandingScreen.tsx
-      ModuleStackRail.tsx
-      StatusBar.tsx
-    config/
-      bluetooth.ts
-      moduleRegistry.ts
-    hooks/
-      useBleLamp.ts
-    types/
-      solx.ts
-      web-bluetooth.d.ts
-    utils/
-      lampMessages.ts
-    App.tsx
-    App.css
-    main.tsx
-    pwa.ts
-  .github/workflows/deploy.yml
+public/models/
+  base.glb
+  shade_s02.glb
+  shade_s03.glb
+  divider.glb
 ```
 
-## Module Registry
+S01 and S04 are future-ready registry entries, but their GLBs are optional:
 
-The app is intentionally modular. Add future modules in `src/config/moduleRegistry.ts` with:
+```text
+public/models/
+  shade_s01.glb
+  shade_s04.glb
+```
 
-- `type` from ESP32 JSON
-- display label
-- model filename
-- physical height
-- top and bottom radii for fallback rendering
-- active/passive lighting capability
-- default brightness/color
+If S01/S04 are added later, update the registry dimensions in `src/config/moduleRegistry.ts` if their real proportions differ.
 
-Unknown future module types still render with a generated fallback and attempt to load `public/models/<lowercase_type>.glb`.
+## 3D Format
+
+GLB is the preferred browser format. STL can be converted, but it loses material, texture, hierarchy, and transparency data. GLB keeps everything in one web-friendly file and loads cleanly through Three.js.
+
+Model convention:
+
+- origin at bottom center
+- Y-up
+- meters as scale
+- correct real-world proportions
+- baked materials/textures preserved
+
+The app applies translucent color overrides at runtime only. It does not modify or rewrite GLB files.
+
+## Color System
+
+Reusable material presets live in `src/config/colorPresets.ts`:
+
+- `translucent_amber`
+- `translucent_gray`
+- `translucent_white`
+
+When a base is first detected or manually created, the app asks for:
+
+- base name
+- base color
+
+That base profile is saved in `localStorage` and reappears on the connection screen. Base and module color changes are stored locally by base ID.
+
+## ESP32 / RFID JSON Contract
+
+The board should send the complete bottom-to-top stack:
+
+```json
+{
+  "baseId": "base_001",
+  "modules": [
+    {
+      "id": "base_001",
+      "type": "BASE",
+      "color": "translucent_white",
+      "state": "on",
+      "brightness": 80
+    },
+    {
+      "id": "module_001",
+      "type": "S02",
+      "color": "translucent_amber",
+      "state": "on",
+      "brightness": 70
+    },
+    {
+      "id": "module_002",
+      "type": "DIVIDER",
+      "state": "passive"
+    },
+    {
+      "id": "module_003",
+      "type": "S03",
+      "color": "translucent_gray",
+      "state": "off",
+      "brightness": 0
+    }
+  ]
+}
+```
+
+Rules:
+
+- `modules` must be ordered from physical bottom to top.
+- Use `BASE`, `S02`, `S03`, or `DIVIDER` for the current prototype.
+- `SOLX_BASE` is still accepted as a compatibility alias for `BASE`.
+- Passive dividers should use `state: "passive"`.
+- Active light modules should include `state` and `brightness`.
+- Use one of the three color IDs when the RFID/base knows a color.
+
+## Commands Sent Back To ESP32
+
+Brightness:
+
+```json
+{ "target": "module_001", "command": "setBrightness", "value": 75 }
+```
+
+Power:
+
+```json
+{ "target": "module_001", "command": "power", "value": true }
+```
+
+Module color:
+
+```json
+{ "target": "module_001", "command": "setColor", "value": "translucent_amber" }
+```
+
+Base color:
+
+```json
+{ "target": "base_001", "command": "setBaseColor", "value": "translucent_white" }
+```
 
 ## Bluetooth UUID Config
 
-Edit `src/config/bluetooth.ts` when firmware UUIDs are finalized:
+Edit `src/config/bluetooth.ts` when firmware UUIDs are final:
 
 ```ts
 export const BLE_CONFIG = {
@@ -103,72 +141,54 @@ export const BLE_CONFIG = {
 
 The notify characteristic should emit UTF-8 JSON. The write characteristic should accept UTF-8 JSON commands, ideally newline-delimited.
 
-## ESP32 Payload Contract
+## App Structure
 
-The app expects the base to send the complete ordered stack:
-
-```json
-{
-  "modules": [
-    { "id": "base", "type": "SOLX_BASE", "state": "on", "brightness": 80 },
-    { "id": "module_1", "type": "S02", "state": "on", "brightness": 70 },
-    { "id": "module_2", "type": "DIVIDER", "state": "passive" },
-    { "id": "module_3", "type": "S03", "state": "off", "brightness": 0 }
-  ],
-  "power": {
-    "source": "battery",
-    "batteryLevel": 86,
-    "charging": false
-  }
-}
+```text
+sol-x-digital-twin/
+  public/
+    icons/
+    models/
+      base.glb
+      divider.glb
+      shade_s02.glb
+      shade_s03.glb
+    manifest.webmanifest
+    sw.js
+  src/
+    components/
+    config/
+      bluetooth.ts
+      colorPresets.ts
+      moduleRegistry.ts
+    hooks/
+      useBleLamp.ts
+    types/
+      solx.ts
+      web-bluetooth.d.ts
+    utils/
+      baseProfiles.ts
+      lampMessages.ts
 ```
 
-Rules:
-
-- `modules` must be in physical bottom-to-top stacking order.
-- Active light modules should include `state` and `brightness`.
-- Passive modules like `DIVIDER` should use `state: "passive"`.
-- Optional `color` may be sent later as a hex value like `"#ffe6b8"`.
-- Optional `name` can be sent if the firmware stores user labels.
-
-## Commands Sent To ESP32
-
-The app writes JSON commands like:
-
-```json
-{ "target": "module_1", "command": "setBrightness", "value": 75 }
-```
-
-```json
-{ "target": "module_1", "command": "power", "value": true }
-```
-
-Additional commands already wired:
-
-- `setColor`
-- `rename`
-- `refresh`
-
-## Local Setup
+## Local Development
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite.
-
-For phone testing on the same Wi-Fi:
+For testing on a phone on the same Wi-Fi:
 
 ```bash
 npm run dev:host
 ```
 
-Then open `http://<your-computer-lan-ip>:5173` on the phone.
+Open the LAN URL printed by Vite on your phone.
 
 ## Build
 
 ```bash
+npm run lint
 npm run build
 npm run preview
 ```
@@ -177,34 +197,25 @@ npm run preview
 
 This repo includes `.github/workflows/deploy.yml`.
 
-1. Create a new GitHub repository named `sol-x-digital-twin`.
-2. Push this project to the `main` branch.
-3. In GitHub, go to `Settings > Pages`.
+1. Create a GitHub repo named `sol-x-digital-twin`.
+2. Push this project to `main`.
+3. In GitHub, open `Settings > Pages`.
 4. Set `Source` to `GitHub Actions`.
-5. Push to `main` or run the workflow manually.
+5. Push to `main` or manually run the workflow.
 
-If you use a different repo name, update `VITE_BASE_PATH` in `.github/workflows/deploy.yml`:
+If the repo name changes, update:
 
 ```yaml
 VITE_BASE_PATH: /your-repo-name/
 ```
 
-Optional GitHub CLI flow:
-
-```bash
-git init
-git add .
-git commit -m "Build SOL X digital twin prototype"
-gh repo create sol-x-digital-twin --private --source=. --remote=origin --push
-```
-
-## Installing As An App
+## Install As A PWA
 
 Android:
 
 1. Deploy to HTTPS, such as GitHub Pages.
-2. Open the URL in Chrome or Edge on Android.
-3. Use the browser menu and choose `Add to Home screen` or `Install app`.
+2. Open the URL in Chrome or Edge.
+3. Use `Install app` or `Add to Home screen`.
 
 iPhone:
 
@@ -213,19 +224,4 @@ iPhone:
 3. Tap Share.
 4. Choose `Add to Home Screen`.
 
-Bluetooth note: Web Bluetooth is experimental and not available in every browser. It needs a secure context. Chrome-family browsers on Android and desktop are the primary target for BLE testing; iOS Safari may install the PWA but generally should be treated as simulation-only unless Apple/browser support changes.
-
-## Prototype Features
-
-- Landing screen with Bluetooth and simulation entry points.
-- Live 3D modular lamp stack.
-- GLB model loading with procedural fallback modules.
-- Tap/click module selection in 3D.
-- Module stack rail.
-- Active/passive module controls.
-- Power, brightness, color placeholder, and rename commands.
-- BLE connection state and logs.
-- Raw JSON debug panel.
-- Simulation buttons for `base`, `S01`, `S02`, `S03`, `S04`, and `DIVIDER`.
-- PWA manifest, service worker, and placeholder icons.
-- GitHub Pages workflow.
+Web Bluetooth warning: Bluetooth control requires a secure context and browser support. Chrome-family browsers on Android and desktop are the primary BLE target. iPhone can install the PWA, but iOS Safari should be treated as simulation-only unless Web Bluetooth support changes.

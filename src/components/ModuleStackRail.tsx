@@ -1,4 +1,5 @@
 import { Box, CircleDot, Layers3 } from 'lucide-react'
+import { colorPresets } from '../config/colorPresets'
 import { getModuleDefinition } from '../config/moduleRegistry'
 import type { SolModule } from '../types/solx'
 
@@ -28,12 +29,18 @@ export function ModuleStackRail({ modules, selectedModuleId, onSelectModule }: M
                 onClick={() => onSelectModule(module.id)}
               >
                 <span className="stack-index">{index + 1}</span>
-                <span className="stack-swatch" style={{ background: definition.accentColor }}>
+                <span
+                  className="stack-swatch"
+                  style={{ background: module.color ? colorPresets[module.color].swatch : definition.accentColor }}
+                >
                   {definition.canLight ? <CircleDot size={13} aria-hidden="true" /> : <Box size={13} aria-hidden="true" />}
                 </span>
                 <span className="stack-copy">
                   <strong>{module.name || definition.label}</strong>
-                  <small>{definition.canLight ? `${module.brightness ?? 0}% ${module.state}` : 'passive'}</small>
+                  <small>
+                    {definition.canLight ? `${module.brightness ?? 0}% ${module.state}` : 'passive'}
+                    {module.color ? ` | ${colorPresets[module.color].label.replace('Translucent ', '')}` : ''}
+                  </small>
                 </span>
               </button>
             </li>
