@@ -1,4 +1,4 @@
-import { Environment, Float, OrbitControls, ContactShadows, useGLTF } from '@react-three/drei'
+import { ContactShadows, Html, OrbitControls, useGLTF } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Color, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Group } from 'three'
@@ -13,31 +13,39 @@ interface LampSceneProps {
   onSelectModule: (moduleId: string) => void
 }
 
+const SCENE_SCALE = 2.35
+
 export function LampScene({ modules, selectedModuleId, idleRotation, onSelectModule }: LampSceneProps) {
-  const stackHeight = getStackHeight(modules)
-  const sceneScale = 2.35
+  const stackHeight = getStackHeight(modules) * SCENE_SCALE
+  const [hoveredModuleId, setHoveredModuleId] = useState<string>()
 
   return (
-    <section className="scene-shell" aria-label="SOL X digital twin">
-      <Canvas camera={{ position: [1.35, 1.05, 2.1], fov: 38 }} shadows dpr={[1, 2]}>
-        <color attach="background" args={['#f7fbff']} />
-        <fog attach="fog" args={['#f7fbff', 7, 13]} />
-        <ambientLight intensity={0.8} />
-        <directionalLight position={[3.4, 5.5, 2.8]} intensity={2.5} castShadow shadow-mapSize={[1024, 1024]} />
-        <pointLight position={[-3.2, 2.4, -1.8]} intensity={0.9} color="#bdefff" />
-        <pointLight position={[1.8, 1.6, 2]} intensity={0.55} color="#ffdfaa" />
+    <section className="scene-shell hills-scene" aria-label="SOL X digital twin">
+      <Canvas camera={{ position: [1.35, 1.08, 2.18], fov: 38 }} shadows dpr={[1, 2]} gl={{ alpha: true, preserveDrawingBuffer: true }}>
+        <fog attach="fog" args={['#dff4ee', 3.8, 7.8]} />
+        <hemisphereLight args={['#e8fbff', '#bcd99f', 1.45]} />
+        <directionalLight position={[2.4, 4.4, 1.4]} intensity={2.4} castShadow shadow-mapSize={[1024, 1024]} />
+        <pointLight position={[-1.2, 0.45, 1.1]} intensity={0.75} color="#fff4d7" />
         <Suspense fallback={null}>
-          <Environment preset="city" />
-          <FloatingStack
+          <ProceduralHills />
+          <GroundedStack
             modules={modules}
             selectedModuleId={selectedModuleId}
+            hoveredModuleId={hoveredModuleId}
             idleRotation={idleRotation}
             onSelectModule={onSelectModule}
-            sceneScale={sceneScale}
+            onHoverModule={setHoveredModuleId}
           />
         </Suspense>
-        <ContactShadows position={[0, -(stackHeight * sceneScale) / 2 - 0.015, 0]} opacity={0.24} scale={2.2} blur={2.6} far={2.2} />
-        <OrbitControls enablePan={false} minDistance={0.85} maxDistance={3.4} minPolarAngle={0.52} maxPolarAngle={1.86} />
+        <ContactShadows position={[0, 0.006, 0]} opacity={0.33} scale={2.1} blur={2.6} far={1.8} />
+        <OrbitControls
+          enablePan={false}
+          minDistance={0.85}
+          maxDistance={3.4}
+          minPolarAngle={0.52}
+          maxPolarAngle={1.72}
+          target={[0, Math.max(0.24, stackHeight * 0.48), 0]}
+        />
       </Canvas>
       <div className="scene-caption">
         <span>{modules.length} modules</span>
@@ -47,56 +55,120 @@ export function LampScene({ modules, selectedModuleId, idleRotation, onSelectMod
   )
 }
 
-function FloatingStack({
+function ProceduralHills() {
+  const grassBlades = useMemo(
+    () =>
+      Array.from({ length: 72 }, (_, index) => {
+        const angle = index * 2.399
+        const radius = 0.48 + ((index * 37) % 100) / 100
+        return {
+          x: Math.cos(angle) * radius,
+          z: Math.sin(angle) * radius,
+          rotation: angle + Math.PI / 8,
+          height: 0.035 + ((index * 13) % 18) / 1000,
+        }
+      }),
+    [],
+  )
+
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.008, 0]} receiveShadow>
+        <circleGeometry args={[4.6, 128]} />
+        <meshStandardMaterial color="#9fd47a" roughness={0.86} metalness={0.02} />
+      </mesh>
+      <mesh position={[-1.7, -0.18, -1.7]} scale={[1.8, 0.44, 0.9]} receiveShadow>
+        <sphereGeometry args={[1, 48, 20]} />
+        <meshStandardMaterial color="#8fc76c" roughness={0.82} />
+      </mesh>
+      <mesh position={[1.55, -0.24, -1.95]} scale={[2.2, 0.52, 0.95]} receiveShadow>
+        <sphereGeometry args={[1, 48, 20]} />
+        <meshStandardMaterial color="#a8d985" roughness={0.84} />
+      </mesh>
+      <mesh position={[0.2, -0.28, -2.65]} scale={[3.0, 0.58, 1.15]} receiveShadow>
+        <sphereGeometry args={[1, 64, 20]} />
+        <meshStandardMaterial color="#c0e3a0" roughness={0.88} />
+      </mesh>
+      {grassBlades.map((blade) => (
+        <mesh
+          key={`${blade.x}-${blade.z}`}
+          position={[blade.x, blade.height / 2, blade.z]}
+          rotation={[0, blade.rotation, 0.12]}
+          castShadow
+        >
+          <coneGeometry args={[0.006, blade.height, 4]} />
+          <meshStandardMaterial color="#7fb55d" roughness={0.7} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+function GroundedStack({
   modules,
   selectedModuleId,
+  hoveredModuleId,
   idleRotation,
   onSelectModule,
-  sceneScale,
-}: LampSceneProps & { sceneScale: number }) {
+  onHoverModule,
+}: LampSceneProps & {
+  hoveredModuleId?: string
+  onHoverModule: (moduleId: string | undefined) => void
+}) {
   const groupRef = useRef<Group>(null)
   const entries = useMemo(() => getStackEntries(modules), [modules])
-  const stackHeight = useMemo(() => getStackHeight(modules), [modules])
 
   useFrame((_, delta) => {
     if (groupRef.current && idleRotation) {
-      groupRef.current.rotation.y += delta * 0.16
+      groupRef.current.rotation.y += delta * 0.08
     }
   })
 
   return (
-    <Float speed={1.4} floatIntensity={0.28} rotationIntensity={0.08}>
-      <group ref={groupRef} position={[0, -(stackHeight * sceneScale) / 2, 0]} scale={sceneScale}>
-        {entries.map((entry) => (
-          <ModuleVisual
-            key={entry.module.id}
-            entry={entry}
-            isSelected={entry.module.id === selectedModuleId}
-            onSelectModule={onSelectModule}
-          />
-        ))}
-      </group>
-    </Float>
+    <group ref={groupRef} scale={SCENE_SCALE} position={[0, 0.012, 0]}>
+      {entries.map((entry) => (
+        <ModuleVisual
+          key={entry.module.id}
+          entry={entry}
+          isSelected={entry.module.id === selectedModuleId}
+          isHovered={entry.module.id === hoveredModuleId}
+          onSelectModule={onSelectModule}
+          onHoverModule={onHoverModule}
+        />
+      ))}
+    </group>
   )
 }
 
 function ModuleVisual({
   entry,
   isSelected,
+  isHovered,
   onSelectModule,
+  onHoverModule,
 }: {
   entry: StackEntry
   isSelected: boolean
+  isHovered: boolean
   onSelectModule: (moduleId: string) => void
+  onHoverModule: (moduleId: string | undefined) => void
 }) {
   const { module, definition } = entry
   const hasModel = useModelAvailability(definition.modelPath)
   const isActive = definition.canLight && module.state === 'on'
-  const opacity = definition.canLight && module.state === 'off' ? 0.28 : getColorPreset(module.color)?.opacity ?? 0.74
+  const opacity = definition.canLight && module.state === 'off' ? 0.3 : getColorPreset(module.color)?.opacity ?? 0.74
 
   return (
     <group
       position={[0, entry.bottom, 0]}
+      onPointerOver={(event) => {
+        event.stopPropagation()
+        onHoverModule(module.id)
+      }}
+      onPointerOut={(event) => {
+        event.stopPropagation()
+        onHoverModule(undefined)
+      }}
       onClick={(event) => {
         event.stopPropagation()
         onSelectModule(module.id)
@@ -110,7 +182,9 @@ function ModuleVisual({
         <FallbackModule module={module} definition={definition} isActive={isActive} opacity={opacity} />
       )}
       {isActive && <ActiveGlow module={module} definition={definition} brightness={module.brightness ?? definition.defaultBrightness ?? 60} />}
-      {isSelected && <SelectionHalo definition={definition} />}
+      {isHovered && !isSelected && <SelectionHalo definition={definition} opacity={0.42} radiusBoost={0.035} />}
+      {isSelected && <SelectionHalo definition={definition} opacity={0.88} radiusBoost={0.07} />}
+      {isSelected && <ModuleFloatingLabel entry={entry} />}
     </group>
   )
 }
@@ -130,13 +204,13 @@ function GLBModule({ module, definition }: { module: SolModule; definition: Modu
         child.castShadow = true
         child.receiveShadow = true
         child.material = Array.isArray(child.material)
-          ? child.material.map((material) => cloneMaterialWithPreset(material, preset, module.state === 'on'))
-          : cloneMaterialWithPreset(child.material, preset, module.state === 'on')
+          ? child.material.map((material) => cloneMaterialWithPreset(material, preset, module.state === 'on' && definition.canLight))
+          : cloneMaterialWithPreset(child.material, preset, module.state === 'on' && definition.canLight)
       })
     }
 
     return clonedScene
-  }, [module.color, module.state, scene])
+  }, [definition.canLight, module.color, module.state, scene])
 
   return (
     <primitive
@@ -205,10 +279,6 @@ function FallbackModule({
       </mesh>
       <Ring y={0.015} radius={definition.radiusBottom} color="#f7fbff" opacity={0.86} />
       <Ring y={definition.height - 0.015} radius={definition.radiusTop} color="#f7fbff" opacity={0.86} />
-      <mesh position={[0, definition.height / 2, 0]}>
-        <cylinderGeometry args={[definition.radiusTop * 0.72, definition.radiusBottom * 0.72, definition.height * 0.88, 96, 1, true]} />
-        <meshBasicMaterial color={isActive ? glowColor : '#cfd8df'} transparent opacity={isActive ? 0.1 : 0.04} />
-      </mesh>
     </group>
   )
 }
@@ -219,12 +289,34 @@ function ActiveGlow({ module, definition, brightness }: { module: SolModule; def
 
   return (
     <group position={[0, definition.height / 2, 0]}>
-      <pointLight color={glowColor} intensity={intensity * 0.9} distance={0.7} />
+      <pointLight color={glowColor} intensity={intensity * 1.45} distance={0.9} />
       <mesh>
-        <sphereGeometry args={[definition.radiusTop * 0.82, 48, 24]} />
+        <sphereGeometry args={[definition.radiusTop * 1.25, 48, 24]} />
         <meshBasicMaterial color={glowColor} transparent opacity={0.08 + intensity * 0.06} />
       </mesh>
     </group>
+  )
+}
+
+function ModuleFloatingLabel({ entry }: { entry: StackEntry }) {
+  const { module, definition } = entry
+  const preset = getColorPreset(module.color)
+  const colorName = preset?.label.replace('Translucent ', '') ?? 'Original'
+  const status = definition.canLight ? (module.state === 'on' ? `Base on ${module.brightness ?? 0}%` : 'Base off') : definition.kind === 'divider' ? 'Passive connector' : 'Passive diffuser'
+
+  return (
+    <Html
+      position={[0, definition.height + 0.07, Math.max(definition.radiusTop, definition.radiusBottom) * 0.2]}
+      center
+      distanceFactor={0.72}
+      occlude={false}
+      transform
+    >
+      <div className="module-scene-label">
+        <strong>{module.name || definition.label}</strong>
+        <span>{module.type} | {colorName} | {status}</span>
+      </div>
+    </Html>
   )
 }
 
@@ -251,15 +343,15 @@ function cloneMaterialWithPreset(material: Material, preset: NonNullable<ReturnT
   return clonedMaterial
 }
 
-function SelectionHalo({ definition }: { definition: ModuleDefinition }) {
+function SelectionHalo({ definition, opacity, radiusBoost }: { definition: ModuleDefinition; opacity: number; radiusBoost: number }) {
+  const radius = Math.max(definition.radiusTop, definition.radiusBottom) + radiusBoost
+
   return (
     <group>
-      <Ring y={definition.height / 2} radius={Math.max(definition.radiusTop, definition.radiusBottom) + 0.07} color="#39c9ff" opacity={0.92} />
+      <Ring y={definition.height / 2} radius={radius} color="#39c9ff" opacity={opacity} />
       <mesh position={[0, definition.height / 2, 0]}>
-        <cylinderGeometry
-          args={[Math.max(definition.radiusTop, definition.radiusBottom) + 0.08, Math.max(definition.radiusTop, definition.radiusBottom) + 0.08, definition.height + 0.02, 96, 1, true]}
-        />
-        <meshBasicMaterial color="#39c9ff" transparent opacity={0.045} />
+        <cylinderGeometry args={[radius + 0.016, radius + 0.016, definition.height + 0.024, 96, 1, true]} />
+        <meshBasicMaterial color="#8cefff" transparent opacity={opacity * 0.055} />
       </mesh>
     </group>
   )
@@ -268,8 +360,8 @@ function SelectionHalo({ definition }: { definition: ModuleDefinition }) {
 function Ring({ y, radius, color, opacity }: { y: number; radius: number; color: string; opacity: number }) {
   return (
     <mesh position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-      <torusGeometry args={[radius, 0.018, 12, 128]} />
-      <meshStandardMaterial color={color} transparent opacity={opacity} roughness={0.18} metalness={0.16} />
+      <torusGeometry args={[radius, 0.0065, 12, 128]} />
+      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.24} transparent opacity={opacity} roughness={0.18} metalness={0.1} />
     </mesh>
   )
 }

@@ -437,6 +437,13 @@ button:disabled {
     inset 0 1px 0 rgba(255, 255, 255, 0.82);
 }
 
+.hills-scene {
+  background:
+    radial-gradient(circle at 50% 44%, rgba(255, 249, 215, 0.54), transparent 28%),
+    radial-gradient(circle at 25% 72%, rgba(122, 219, 183, 0.24), transparent 30%),
+    linear-gradient(180deg, #dff7ff 0%, #effdff 45%, #f7fff0 68%, #d9efc8 100%);
+}
+
 .scene-shell canvas {
   min-height: inherit;
 }
@@ -456,6 +463,41 @@ button:disabled {
   flex-wrap: wrap;
   gap: 8px;
   pointer-events: none;
+}
+
+.module-scene-label {
+  display: grid;
+  gap: 3px;
+  min-width: 140px;
+  max-width: min(210px, 48vw);
+  padding: 9px 11px;
+  border: 1px solid rgba(202, 230, 238, 0.72);
+  border-radius: 8px;
+  color: #14323b;
+  background: rgba(255, 255, 255, 0.76);
+  box-shadow:
+    0 12px 30px rgba(65, 112, 128, 0.16),
+    0 0 34px rgba(113, 225, 255, 0.18);
+  backdrop-filter: blur(18px);
+  pointer-events: none;
+}
+
+.module-scene-label strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.module-scene-label strong {
+  font-size: 0.78rem;
+  line-height: 1.1;
+}
+
+.module-scene-label span {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.22;
 }
 
 .control-panel {
@@ -520,6 +562,20 @@ button:disabled {
   background: rgba(255, 230, 182, 0.7);
 }
 
+.passive-pill {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid rgba(160, 190, 200, 0.52);
+  border-radius: 8px;
+  color: #31505a;
+  background: rgba(236, 248, 250, 0.68);
+  font-size: 0.82rem;
+  font-weight: 780;
+}
+
 .control-stack {
   display: grid;
   gap: 16px;
@@ -528,7 +584,8 @@ button:disabled {
 
 .rename-field,
 .slider-field,
-.select-field {
+.select-field,
+.swatch-field {
   display: grid;
   gap: 9px;
   color: var(--muted);
@@ -538,7 +595,9 @@ button:disabled {
 
 .rename-field span,
 .slider-field span,
-.select-field span {
+.select-field span,
+.swatch-field > span,
+.swatch-with-icon > span {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -578,6 +637,99 @@ button:disabled {
 .slider-field input[type='range'] {
   width: 100%;
   accent-color: #2cbdda;
+}
+
+.swatch-with-icon {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.swatch-with-icon > span {
+  align-self: start;
+  min-height: 34px;
+  color: var(--muted);
+}
+
+.swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.color-swatch {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 1px 10px rgba(255, 255, 255, 0.82),
+    0 8px 18px rgba(78, 114, 128, 0.12);
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    outline-color 160ms ease;
+}
+
+.color-swatch:hover,
+.color-swatch:focus-visible {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 10px rgba(255, 255, 255, 0.9),
+    0 12px 24px rgba(67, 148, 178, 0.2);
+}
+
+.color-swatch.is-selected {
+  outline: 2px solid rgba(57, 201, 255, 0.88);
+  outline-offset: 3px;
+  box-shadow:
+    inset 0 1px 10px rgba(255, 255, 255, 0.92),
+    0 0 0 7px rgba(98, 224, 255, 0.17),
+    0 16px 30px rgba(70, 164, 190, 0.24);
+}
+
+.color-swatch::after {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  z-index: 4;
+  width: max-content;
+  max-width: 160px;
+  padding: 6px 8px;
+  border: 1px solid rgba(210, 228, 236, 0.72);
+  border-radius: 8px;
+  color: #17323c;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 12px 30px rgba(72, 110, 126, 0.16);
+  content: attr(data-tooltip);
+  font-size: 0.72rem;
+  font-weight: 760;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+}
+
+.color-swatch:hover::after,
+.color-swatch:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .color-preview {
@@ -720,6 +872,10 @@ button:disabled {
   color: var(--muted);
   font-size: 0.78rem;
   font-weight: 760;
+}
+
+.sim-form .swatch-field {
+  align-self: start;
 }
 
 .sim-buttons button {

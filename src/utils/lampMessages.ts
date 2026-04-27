@@ -68,9 +68,9 @@ export function createExamplePayload(): SolLampPayload {
     baseId: 'base_001',
     modules: [
       { id: 'base_001', type: 'BASE', state: 'on', brightness: 80, color: 'translucent_white', name: 'Prototype Base' },
-      { id: 'module_001', type: 'S02', state: 'on', brightness: 70, color: 'translucent_amber' },
+      { id: 'module_001', type: 'S02', state: 'passive', color: 'translucent_amber' },
       { id: 'module_002', type: 'DIVIDER', state: 'passive' },
-      { id: 'module_003', type: 'S03', state: 'off', brightness: 0, color: 'translucent_gray' },
+      { id: 'module_003', type: 'S03', state: 'passive', color: 'translucent_gray' },
     ],
     power: {
       source: 'battery',

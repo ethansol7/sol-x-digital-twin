@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { colorPresetList } from '../config/colorPresets'
+import { ColorSwatches } from './ColorSwatches'
 import type { SolColorId } from '../types/solx'
 
 interface BaseRegistrationModalProps {
@@ -31,16 +32,7 @@ export function BaseRegistrationModal({
           <span>Base name</span>
           <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Studio Base" />
         </label>
-        <label className="select-field">
-          <span>Base color</span>
-          <select value={color} onChange={(event) => setColor(event.target.value as SolColorId)}>
-            {colorPresetList.map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <ColorSwatches value={color} onChange={setColor} label="Base color" />
         <button
           type="button"
           className="primary-action"

@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp, Code2, RotateCcw } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { BLE_CONFIG, BLE_NOTES } from '../config/bluetooth'
-import { colorPresetList } from '../config/colorPresets'
+import { ColorSwatches } from './ColorSwatches'
 import type { ModuleState, SolColorId } from '../types/solx'
 
 export interface SimulatedModuleRequest {
@@ -46,7 +46,7 @@ export function DeveloperPanel({
   const [simColor, setSimColor] = useState<SolColorId>('translucent_amber')
   const [simState, setSimState] = useState<ModuleState>('on')
   const [simBrightness, setSimBrightness] = useState(70)
-  const isDivider = simType === 'DIVIDER'
+  const isPassiveModule = simType !== 'BASE'
 
   return (
     <section className={`developer-panel ${isOpen ? 'is-open' : ''}`}>
@@ -102,21 +102,12 @@ export function DeveloperPanel({
                   ))}
                 </select>
               </label>
-              <label>
-                Color
-                <select value={simColor} onChange={(event) => setSimColor(event.target.value as SolColorId)}>
-                  {colorPresetList.map((preset) => (
-                    <option key={preset.id} value={preset.id}>
-                      {preset.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <ColorSwatches value={simColor} onChange={setSimColor} label="Color" />
               <label>
                 State
                 <select
-                  value={isDivider ? 'passive' : simState}
-                  disabled={isDivider}
+                  value={isPassiveModule ? 'passive' : simState}
+                  disabled={isPassiveModule}
                   onChange={(event) => setSimState(event.target.value as ModuleState)}
                 >
                   <option value="on">on</option>
@@ -131,7 +122,7 @@ export function DeveloperPanel({
                   min="0"
                   max="100"
                   value={simBrightness}
-                  disabled={isDivider}
+                  disabled={isPassiveModule}
                   onChange={(event) => setSimBrightness(Number(event.target.value))}
                 />
               </label>
@@ -143,7 +134,7 @@ export function DeveloperPanel({
                   onAddSimulatedModule({
                     type: simType,
                     color: simColor,
-                    state: isDivider ? 'passive' : simState,
+                    state: isPassiveModule ? 'passive' : simState,
                     brightness: simBrightness,
                   })
                 }
