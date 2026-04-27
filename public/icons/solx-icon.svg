@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">SOL X</title>
+  <defs>
+    <linearGradient id="bg" x1="80" y1="40" x2="430" y2="470" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#EAFBFF"/>
+      <stop offset="0.52" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#FFE5B7"/>
+    </linearGradient>
+    <linearGradient id="lamp" x1="168" y1="84" x2="350" y2="430" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7CE8FB"/>
+      <stop offset="0.5" stop-color="#C9BBFF"/>
+      <stop offset="1" stop-color="#FFD69A"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <path d="M184 118h144l-20 112H204l-20-112Z" fill="url(#lamp)" fill-opacity="0.82"/>
+  <rect x="186" y="242" width="140" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.88"/>
+  <path d="M202 282h108l22 92H180l22-92Z" fill="url(#lamp)" fill-opacity="0.72"/>
+  <rect x="154" y="394" width="204" height="54" rx="27" fill="#F9FCFF"/>
+  <path d="M173 420h166" stroke="#1F9DB8" stroke-width="12" stroke-linecap="round" opacity="0.38"/>
+</svg>

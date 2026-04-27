@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">SOL X maskable</title>
+  <rect width="512" height="512" fill="#F7FBFF"/>
+  <circle cx="256" cy="256" r="218" fill="#FFFFFF"/>
+  <path d="M176 116h160l-22 118H198l-22-118Z" fill="#8DEBFF" fill-opacity="0.86"/>
+  <rect x="184" y="248" width="144" height="26" rx="13" fill="#DCE8EF"/>
+  <path d="M202 290h108l24 98H178l24-98Z" fill="#FFD69A" fill-opacity="0.82"/>
+  <rect x="148" y="408" width="216" height="56" rx="28" fill="#EEF5F7"/>
+</svg>
