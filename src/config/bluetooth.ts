@@ -6,7 +6,7 @@ export const BLE_CONFIG = {
 } as const
 
 export const BLE_NOTES = [
-  'Replace these placeholder UUIDs with the ESP32 firmware service and characteristic UUIDs.',
+  'Confirm these UUIDs match the ESP32 firmware service and characteristic UUIDs.',
   'The notify characteristic should emit UTF-8 JSON for the complete module stack.',
   'The write characteristic should accept UTF-8 JSON commands terminated by a newline.',
 ]

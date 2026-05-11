@@ -31,6 +31,7 @@ export function LandingScreen({
         </div>
         <h1 id="landing-title">SOL X</h1>
         <p>Build the lamp in your hands. Watch its digital twin assemble in light.</p>
+        <p className="patent-note">Patent Pending</p>
         <div className="landing-actions">
           <button
             type="button"

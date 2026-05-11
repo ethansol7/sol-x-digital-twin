@@ -58,6 +58,19 @@
   line-height: 1.45;
 }
 
+.landing-copy .patent-note {
+  width: fit-content;
+  margin-top: 18px;
+  padding: 7px 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.58);
+  font-size: 0.72rem;
+  font-weight: 780;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 .landing-actions {
   display: flex;
   flex-wrap: wrap;
@@ -309,6 +322,11 @@ button:disabled {
   color: var(--muted);
   font-size: 0.9rem;
   font-weight: 650;
+}
+
+.patent-chip {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 .icon-action {

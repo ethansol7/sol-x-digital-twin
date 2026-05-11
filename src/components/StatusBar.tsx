@@ -34,6 +34,7 @@ export function StatusBar({
     <header className="status-bar">
       <div className="status-brand">
         <span className="wordmark">SOL X</span>
+        <span className="status-chip patent-chip">Patent Pending</span>
         <span className="status-chip">
           {mode === 'simulation' ? <Power size={15} aria-hidden="true" /> : <BluetoothConnected size={15} aria-hidden="true" />}
           {connectionLabel}

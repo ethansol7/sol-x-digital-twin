@@ -12,7 +12,7 @@ Future optional files:
 - `shade_s01.glb`
 - `shade_s04.glb`
 
-The app only requires the current prototype set. S01 and S04 are already present in the registry as optional future modules and will fall back to generated geometry until their GLBs are added.
+The app only requires the current prototype set. S01 and S04 are already present in the registry as optional future modules and will fall back to procedural preview geometry until their GLBs are added.
 
 Recommended GLB setup:
 
